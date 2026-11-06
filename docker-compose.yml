@@ -1,0 +1,23 @@
+# Studio + automatic HTTPS (Caddy). Browsers require HTTPS for camera/mic on any non-localhost host.
+services:
+  studio:
+    build: .
+    restart: unless-stopped
+    environment:
+      - STUDIO_SECRET=${STUDIO_SECRET:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      - MAX_STREAMS=${MAX_STREAMS:-0}
+      - DATA_DIR=/app/data
+      - TURN_URL=${TURN_URL:-}
+      - TURN_USER=${TURN_USER:-}
+      - TURN_PASS=${TURN_PASS:-}
+    volumes: ["els_data:/app/data"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80","443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","caddy_data:/data"]
+    depends_on: [studio]
+volumes:
+  caddy_data:
+  els_data:
