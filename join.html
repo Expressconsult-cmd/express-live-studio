@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join · EXPRESS LIVE STUDIO</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0f14;color:#eceef6;font:15px system-ui,sans-serif;padding:16px}
+.c{width:100%;max-width:520px;background:#171923;border:1px solid #2a2e40;border-radius:14px;padding:18px}
+h1{font-size:15px;letter-spacing:.08em;margin:0 0 12px}h1 b{color:#7c5cff}
+video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;object-fit:cover;transform:scaleX(-1)}
+input{width:100%;padding:10px;border-radius:8px;border:1px solid #2a2e40;background:#1f2230;color:inherit;margin:12px 0;font:inherit}
+button{padding:10px 14px;border-radius:8px;border:1px solid #2a2e40;background:#1f2230;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+button.p{background:#7c5cff;border-color:#7c5cff;color:#fff;width:100%}.r{display:flex;gap:8px;margin-top:10px}.r button{flex:1}
+#st{margin-top:12px;color:#8b90a7;font-size:13px}
+</style></head><body><div class="c">
+<h1>EXPRESS <b>LIVE</b> STUDIO · Guest</h1>
+<video id="v" autoplay muted playsinline></video>
+<input id="nm" placeholder="Your name" maxlength="30">
+<button class="p" id="go">Join the show</button>
+<div class="r" id="ctl" hidden><button id="mc">Mute mic</button><button id="cc">Camera off</button><button id="lv">Leave</button></div>
+<div id="st">Allow camera and microphone, then press Join. Use headphones to avoid echo.</div>
+<audio id="a" autoplay></audio></div>
+<script>
+const $=s=>document.querySelector(s),room=new URLSearchParams(location.search).get('room')||'';
+let kicked=false,ws,pc,stream,ICE=[{urls:'stun:stun.l.google.com:19302'}];
+const st=t=>$('#st').textContent=t,tx=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+async function preview(){try{stream=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720},audio:{echoCancellation:true,noiseSuppression:true}});$('#v').srcObject=stream}catch(e){st('Camera or mic blocked: '+e.name+'. This page needs HTTPS and permission.')}}
+preview();
+async function start(){
+  if(pc||!stream)return;
+  pc=new RTCPeerConnection({iceServers:ICE});
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  pc.ontrack=e=>{$('#a').srcObject=e.streams[0]};
+  pc.onicecandidate=e=>e.candidate&&tx({t:'ice',candidate:e.candidate});
+  pc.onconnectionstatechange=()=>{if(pc&&pc.connectionState==='connected')st('You are connected backstage. The host will bring you on stage.');if(pc&&pc.connectionState==='failed')st('Connection failed. A TURN server may be needed on this network.')};
+  const o=await pc.createOffer();await pc.setLocalDescription(o);tx({t:'offer',sdp:o.sdp});
+}
+$('#go').onclick=async()=>{
+  if(!room)return st('This link has no room. Ask the host for a new one.');
+  if(!stream)await preview();if(!stream)return;
+  try{ICE=(await (await fetch('/config')).json()).iceServers}catch{}
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?role=guest&room='+encodeURIComponent(room));
+  ws.onopen=()=>{tx({t:'hello',name:$('#nm').value.trim()||'Guest'});st('Connecting to the host…')};
+  ws.onmessage=async e=>{const m=JSON.parse(e.data);
+    if(m.t==='welcome'&&!m.hostOnline)st('Waiting for the host to open the studio…');
+    else if(m.t==='host-ready')start();
+    else if(m.t==='answer'&&pc)await pc.setRemoteDescription({type:'answer',sdp:m.sdp});
+    else if(m.t==='ice'&&pc&&m.candidate)pc.addIceCandidate(m.candidate).catch(()=>{});
+    else if(m.t==='host-left'){if(pc)pc.close();pc=null;st('Host disconnected. Waiting for them to return…')}
+    else if(m.t==='full')st('This room is full.');
+    else if(m.t==='kick'){kicked=true;st('The host removed you from the room.');ws.close();if(pc)pc.close();stream&&stream.getTracks().forEach(t=>t.stop())}};
+  ws.onclose=()=>{if(!kicked)st('Disconnected.')};
+  $('#go').hidden=true;$('#ctl').hidden=false;$('#nm').disabled=true;
+};
+$('#mc').onclick=e=>{const t=stream.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;e.target.textContent=t.enabled?'Mute mic':'Unmute mic'};
+$('#cc').onclick=e=>{const t=stream.getVideoTracks()[0];if(!t)return;t.enabled=!t.enabled;e.target.textContent=t.enabled?'Camera off':'Camera on'};
+$('#lv').onclick=()=>{ws&&ws.close();pc&&pc.close();stream&&stream.getTracks().forEach(t=>t.stop());location.reload()};
+</script></body></html>

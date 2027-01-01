@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Church keys · Express Live Studio</title>
+<style>
+:root{--bg:#f4f5fb;--p:#fff;--tx:#14151f;--mu:#667;--bd:#e0e2ee;--ac:#0b5fff;--rd:#e5304f;--gn:#1fa971}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1019;--p:#171a27;--tx:#eceefb;--mu:#98a0c0;--bd:#2a2e44;--ac:#6b9bff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.card{background:var(--p);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
+button,input,select{font:inherit;color:inherit}input,select{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px 11px;min-width:0}
+button{border:1px solid var(--bd);background:var(--p);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:600}button:hover{border-color:var(--ac)}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}button.dng{color:var(--rd)}button.sm{padding:5px 9px;font-size:13px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{flex:1;min-width:130px;background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:10px 14px}.stat b{display:block;font-size:22px}.stat span{color:var(--mu);font-size:13px}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr auto;gap:8px;align-items:end}.row label{display:grid;gap:3px;font-size:13px;color:var(--mu)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--bd);vertical-align:middle;font-size:14px}th{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;background:var(--bd)}.tag.live{background:var(--rd);color:#fff}.tag.off{color:var(--rd)}.tag.ok{color:var(--gn)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.mu{color:var(--mu);font-size:13px}.err{color:var(--rd);margin:8px 0 0}
+dialog{border:1px solid var(--bd);border-radius:14px;background:var(--p);color:var(--tx);max-width:520px;width:calc(100% - 32px);padding:18px}dialog::backdrop{background:rgba(0,0,0,.5)}
+.key{font:700 18px ui-monospace,monospace;background:var(--bg);border:1px dashed var(--ac);border-radius:10px;padding:12px;word-break:break-all;margin:10px 0}
+textarea{width:100%;min-height:120px;background:var(--bg);color:inherit;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit}
+.form{display:grid;gap:10px;margin:10px 0}.form label{display:grid;gap:3px;font-size:13px;color:var(--mu)}
+@media(max-width:800px){.row{grid-template-columns:1fr 1fr}.hide{display:none}}
+</style></head><body><main>
+<div id="login" class="card" hidden><h1>Church keys</h1><p class="mu">Admin password (the ADMIN_PASSWORD on your server)</p>
+<form id="lf" style="display:flex;gap:8px"><input id="pw" type="password" autocomplete="current-password" style="flex:1" aria-label="Admin password"><button class="pri">Sign in</button></form><div id="lerr" class="err" role="alert"></div></div>
+<div id="app" hidden>
+<div class="top"><h1>Church keys</h1><div class="acts"><button id="exp">Download backup</button><button id="out">Sign out</button></div></div>
+<div class="stats" id="stats"></div><div style="height:16px"></div>
+<div class="card"><h2>New church</h2>
+<form id="cf" class="row"><label>Church name<input id="n" required maxlength="60" placeholder="e.g. Grace Chapel, Lagos"></label>
+<label>Max quality<select id="q"><option value="480">480p</option><option value="720" selected>720p</option><option value="1080">1080p</option><option value="360">360p</option></select></label>
+<label>Destinations<select id="d"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label>Browser source<select id="b"><option value="0">Off</option><option value="1">On</option></select></label>
+<label>Expires<input id="e" type="date"></label><button class="pri">Generate key</button></form></div>
+<div class="card" style="overflow:auto"><table><thead><tr><th>Church</th><th>Status</th><th>Limits</th><th class="hide">Usage</th><th>Key</th><th></th></tr></thead><tbody id="tb"></tbody></table><div id="empty" class="mu" hidden>No churches yet. Create the first one above.</div></div>
+<div id="aerr" class="err" role="alert"></div></div>
+<dialog id="dk"><h2 id="dt">Key</h2><div class="mu">Copy this now. For safety it is never shown again (you can make a new one with Reset key).</div><div class="key" id="kv"></div>
+<div class="mu">Message to send to the church:</div><textarea id="msg" readonly></textarea><div class="acts" style="margin-top:10px"><button class="pri" id="ck">Copy key</button><button id="cm">Copy message</button><button id="cx">Close</button></div></dialog>
+<dialog id="de"><h2>Edit church</h2><form class="form" id="ef"><label>Name<input id="en" required maxlength="60"></label><label>Note<input id="eo" maxlength="200" placeholder="Contact person, plan, etc."></label>
+<label>Max quality<select id="eq"><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+<label>Destinations<select id="ed"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+<label>Browser source<select id="eb"><option value="0">Off</option><option value="1">On</option></select></label><label>Expires (empty = never)<input id="ee" type="date"></label>
+<div class="acts"><button class="pri">Save</button><button type="button" id="ex">Cancel</button></div></form></dialog>
+</main>
+<script>
+const $=s=>document.querySelector(s);let PW=sessionStorage.getItem('els-admin')||'',editing=null,timer=null;
+const api=async(m,p,b)=>{const r=await fetch('/api/admin'+p,{method:m,headers:{authorization:'Bearer '+PW,'content-type':'application/json'},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch{}if(!r.ok)throw Object.assign(new Error(j.error||'Request failed'),{status:r.status});return j};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dur=s=>s<60?s+'s':s<3600?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h';
+const ago=t=>{if(!t)return 'never';const d=(Date.now()-t)/1000;return d<90?'just now':d<3600?Math.round(d/60)+' min ago':d<86400?Math.round(d/3600)+' h ago':Math.round(d/86400)+' days ago'};
+const day=t=>t?new Date(t).toISOString().slice(0,10):'';const parseDay=v=>v?new Date(v+'T23:59:59').getTime():0;
+async function load(){try{const r=await api('GET','/churches');$('#login').hidden=true;$('#app').hidden=false;$('#aerr').textContent='';draw(r)}catch(e){if(e.status===401||e.status===429||e.status===503){$('#app').hidden=true;$('#login').hidden=false;$('#lerr').textContent=PW?e.message:'';PW='';sessionStorage.removeItem('els-admin');clearInterval(timer)}else $('#aerr').textContent=e.message}}
+function draw({churches,server:s}){
+ const live=churches.filter(c=>c.live).length;
+ $('#stats').innerHTML=[[churches.length,'churches'],[s.streams+(s.maxStreams?' / '+s.maxStreams:''),'streams live now'],[s.load+' / '+s.cores,'server load / cores'],[s.freeMemMB+' MB','free memory']].map(([a,b])=>`<div class="stat"><b>${esc(a)}</b><span>${b}</span></div>`).join('');
+ $('#empty').hidden=!!churches.length;
+ $('#tb').innerHTML=churches.map(c=>{const exp=c.expires&&c.expires<Date.now();const st=c.live?'<span class="tag live">LIVE</span>':c.disabled?'<span class="tag off">Disabled</span>':exp?'<span class="tag off">Expired</span>':'<span class="tag ok">Active</span>';
+ return `<tr data-id="${c.id}"><td><b>${esc(c.name)}</b>${c.note?`<div class="mu">${esc(c.note)}</div>`:''}</td><td>${st}</td><td>${c.maxQ}p · ${c.maxDest} dest${c.bsrc?' · browser src':''}${c.expires?`<div class="mu">until ${day(c.expires)}</div>`:''}</td>
+ <td class="hide">${c.sessions} streams · ${dur(c.seconds)}<div class="mu">last: ${ago(c.lastUsed)}</div></td><td><code>ELS-…${esc(c.tail)}</code></td>
+ <td><div class="acts"><button class="sm" data-a="edit">Edit</button><button class="sm" data-a="reset">Reset key</button><button class="sm" data-a="tog">${c.disabled?'Enable':'Disable'}</button><button class="sm dng" data-a="del">Delete</button></div></td></tr>`}).join('');
+ window.CH=churches}
+function showKey(title,r){$('#dt').textContent=title;$('#kv').textContent=r.key;const url=location.origin+'/studio.html?key='+r.key;
+ $('#msg').value=`Hello ${r.church.name},\n\nYour Express Live Studio access is ready.\n\nOpen: ${url}\n\nIf asked for a key, use:\n${r.key}\n\nQuality up to ${r.church.maxQ}p, up to ${r.church.maxDest} destinations. Keep this key private.`;$('#dk').showModal()}
+$('#lf').onsubmit=e=>{e.preventDefault();PW=$('#pw').value;sessionStorage.setItem('els-admin',PW);$('#pw').value='';start()};
+function start(){load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&!$('#dk').open&&!$('#de').open)load()},5000)}
+$('#out').onclick=()=>{PW='';sessionStorage.removeItem('els-admin');location.reload()};
+$('#cf').onsubmit=async e=>{e.preventDefault();try{const r=await api('POST','/churches',{name:$('#n').value,maxQ:+$('#q').value,maxDest:+$('#d').value,bsrc:$('#b').value==='1',expires:parseDay($('#e').value)});$('#cf').reset();showKey('Key for '+r.church.name,r);load()}catch(e){$('#aerr').textContent=e.message}};
+$('#tb').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('tr').dataset.id,c=window.CH.find(x=>x.id===id);try{
+ if(b.dataset.a==='edit'){editing=c;$('#en').value=c.name;$('#eo').value=c.note||'';$('#eq').value=c.maxQ;$('#ed').value=c.maxDest;$('#eb').value=c.bsrc?'1':'0';$('#ee').value=day(c.expires);$('#de').showModal()}
+ else if(b.dataset.a==='reset'){if(confirm('Make a new key for '+c.name+'? The old key stops working immediately and any live stream is cut off.')){showKey('New key for '+c.name,await api('POST','/churches/'+id+'/reset'));load()}}
+ else if(b.dataset.a==='tog'){await api('PATCH','/churches/'+id,{disabled:!c.disabled});load()}
+ else if(b.dataset.a==='del'){if(confirm('Delete '+c.name+'? Their key stops working immediately. This cannot be undone.')){await api('DELETE','/churches/'+id);load()}}}catch(e){$('#aerr').textContent=e.message}};
+$('#ef').onsubmit=async e=>{e.preventDefault();try{await api('PATCH','/churches/'+editing.id,{name:$('#en').value,note:$('#eo').value,maxQ:+$('#eq').value,maxDest:+$('#ed').value,bsrc:$('#eb').value==='1',expires:parseDay($('#ee').value)});$('#de').close();load()}catch(e){$('#aerr').textContent=e.message}};
+$('#ex').onclick=()=>$('#de').close();$('#cx').onclick=()=>$('#dk').close();
+const copy=async(t,b)=>{try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1200)}catch{}};
+$('#ck').onclick=e=>copy($('#kv').textContent,e.target);$('#cm').onclick=e=>copy($('#msg').value,e.target);
+$('#exp').onclick=async()=>{try{const r=await fetch('/api/admin/export',{headers:{authorization:'Bearer '+PW}});if(!r.ok)throw new Error('Could not download');const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='els-keys-backup.json';a.click()}catch(e){$('#aerr').textContent=e.message}};
+if(PW)start();else $('#login').hidden=false;
+</script></body></html>
